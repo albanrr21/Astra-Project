@@ -1,0 +1,24 @@
+default_config:
+
+# --- ACTUATORS (what the agent can control) ---
+# Demo entities (light, cover, media_player, climate) are provided by the
+# demo integration. The old per-domain "platform: demo" blocks are no longer
+# supported by Home Assistant and only produced setup errors.
+demo:
+
+# --- SENSORS (what the agent can read, besides the EEG) ---
+sensor:
+  - platform: random
+    name: "Ambient light level"
+    unit_of_measurement: "lx"
+    minimum: 50
+    maximum: 900
+
+  - platform: random
+    name: "Noise level"
+    unit_of_measurement: "dB"
+    minimum: 30
+    maximum: 75
+
+api:
+frontend:

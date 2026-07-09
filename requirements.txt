@@ -1,0 +1,8 @@
+google-genai>=1.0.0
+brainflow>=5.13.0
+requests>=2.31.0
+python-dotenv>=1.0.0
+
+# Only needed for EEG_SOURCE=brainbit (the real headband).
+# Safe to remove if you only run the synthetic source.
+pyneurosdk2>=1.0.15

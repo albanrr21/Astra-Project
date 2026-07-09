@@ -1,0 +1,33 @@
+# --- Secrets ---
+.env
+.env.*
+!.env.example
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.venv/
+env/
+*.egg-info/
+.pytest_cache/
+
+# --- Agent runtime output ---
+src/memory_log.json
+
+# --- Home Assistant runtime state (keep configuration.yaml + blueprints/) ---
+ha_config/.storage/
+ha_config/.cloud/
+ha_config/tts/
+ha_config/deps/
+ha_config/home-assistant.log*
+ha_config/home-assistant_v2.db*
+ha_config/.HA_VERSION
+ha_config/.ha_run.lock
+
+# --- OS / editor ---
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
