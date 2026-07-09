@@ -39,16 +39,17 @@ pip install -r requirements.txt
 cp .env.example .env
 ```
 
-Fill in `HA_TOKEN` and `GEMINI_API_KEY`.
+Fill in `HA_TOKEN` and `OPENAI_API_KEY`.
 
-### How to get the Gemini key (free, no credit card)
-1. Go to https://aistudio.google.com with your Google account.
-2. Click "Get API key" > create a new key.
-3. Copy it into `.env` as `GEMINI_API_KEY=AIza...`.
+### How to get the OpenAI key
+1. Go to https://platform.openai.com/api-keys with your OpenAI account.
+2. Click "Create new secret key".
+3. Copy it into `.env` as `OPENAI_API_KEY=sk-...`.
 
-The free tier has a requests-per-minute/day limit (it varies by model), but
-with our `POLL_SECONDS = 8` (one call every 8 seconds) we stay well below
-the limit unless you leave the agent running for many hours straight.
+The agent uses `gpt-4.1-mini` (set in `src/agent.py` as `MODEL`). With
+`POLL_SECONDS = 8` (one call every 8 seconds) usage stays modest, but note
+that each cycle is a billed API call if you leave the agent running for
+many hours straight.
 
 ## 4. Run
 

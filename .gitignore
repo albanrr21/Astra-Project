@@ -19,6 +19,7 @@ src/memory_log.json
 # --- Home Assistant runtime state (keep configuration.yaml + blueprints/) ---
 ha_config/.storage/
 ha_config/.cloud/
+ha_config/.cache/
 ha_config/tts/
 ha_config/deps/
 ha_config/home-assistant.log*

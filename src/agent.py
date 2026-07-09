@@ -13,6 +13,7 @@ the exact value (e.g. "light at 35%"), which gives it much finer-grained
 control than a simple predefined profile.
 """
 
+import json
 import os
 import sys
 import time
@@ -20,8 +21,7 @@ import time
 sys.path.append(os.path.dirname(__file__))
 
 from dotenv import load_dotenv
-from google import genai
-from google.genai import types
+from openai import OpenAI
 
 from perception.eeg_source import get_eeg_source
 from perception.home_sensors import get_home_sensors
@@ -31,71 +31,84 @@ import config
 
 load_dotenv()
 
-MODEL = "gemini-2.5-flash"  # free tier; check aistudio.google.com for newer models
+MODEL = "gpt-4.1-mini"
 
-TOOL_DECLARATIONS = [
-    types.FunctionDeclaration(
-        name="adjust_light",
-        description="Turns the light on/off and adjusts its brightness and color temperature.",
-        parameters_json_schema={
-            "type": "object",
-            "properties": {
-                "turn_on": {"type": "boolean"},
-                "brightness_pct": {"type": "integer", "description": "0-100"},
-                "color_temp_kelvin": {"type": "integer", "description": "2200 (warm) - 6500 (cool)"},
-                "reason": {"type": "string"},
+TOOLS = [
+    {
+        "type": "function",
+        "function": {
+            "name": "adjust_light",
+            "description": "Turns the light on/off and adjusts its brightness and color temperature.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "turn_on": {"type": "boolean"},
+                    "brightness_pct": {"type": "integer", "description": "0-100"},
+                    "color_temp_kelvin": {"type": "integer", "description": "2200 (warm) - 6500 (cool)"},
+                    "reason": {"type": "string"},
+                },
+                "required": ["turn_on", "reason"],
             },
-            "required": ["turn_on", "reason"],
         },
-    ),
-    types.FunctionDeclaration(
-        name="adjust_cover",
-        description="Moves the window cover to a specific position.",
-        parameters_json_schema={
-            "type": "object",
-            "properties": {
-                "position_pct": {"type": "integer", "description": "0=closed, 100=open"},
-                "reason": {"type": "string"},
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "adjust_cover",
+            "description": "Moves the window cover to a specific position.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "position_pct": {"type": "integer", "description": "0=closed, 100=open"},
+                    "reason": {"type": "string"},
+                },
+                "required": ["position_pct", "reason"],
             },
-            "required": ["position_pct", "reason"],
         },
-    ),
-    types.FunctionDeclaration(
-        name="adjust_music",
-        description="Plays or pauses ambient music.",
-        parameters_json_schema={
-            "type": "object",
-            "properties": {
-                "play": {"type": "boolean"},
-                "reason": {"type": "string"},
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "adjust_music",
+            "description": "Plays or pauses ambient music.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "play": {"type": "boolean"},
+                    "reason": {"type": "string"},
+                },
+                "required": ["play", "reason"],
             },
-            "required": ["play", "reason"],
         },
-    ),
-    types.FunctionDeclaration(
-        name="adjust_climate",
-        description="Changes the target temperature of the climate system.",
-        parameters_json_schema={
-            "type": "object",
-            "properties": {
-                "target_temperature": {"type": "number"},
-                "reason": {"type": "string"},
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "adjust_climate",
+            "description": "Changes the target temperature of the climate system.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "target_temperature": {"type": "number"},
+                    "reason": {"type": "string"},
+                },
+                "required": ["target_temperature", "reason"],
             },
-            "required": ["target_temperature", "reason"],
         },
-    ),
-    types.FunctionDeclaration(
-        name="do_nothing",
-        description="No intervention is needed this cycle.",
-        parameters_json_schema={
-            "type": "object",
-            "properties": {"reason": {"type": "string"}},
-            "required": ["reason"],
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "do_nothing",
+            "description": "No intervention is needed this cycle.",
+            "parameters": {
+                "type": "object",
+                "properties": {"reason": {"type": "string"}},
+                "required": ["reason"],
+            },
         },
-    ),
+    },
 ]
-
-TOOLS = [types.Tool(function_declarations=TOOL_DECLARATIONS)]
 
 # Params the model MUST provide for each tool ("reason" is handled separately).
 # The JSON schema already marks them as required, but the model can still
@@ -188,7 +201,7 @@ def wait_for_home_assistant(ha: HomeAssistantClient, max_attempts: int = 10):
 
 
 def run():
-    client = genai.Client()  # reads GEMINI_API_KEY from the environment automatically
+    client = OpenAI()  # reads OPENAI_API_KEY from the environment automatically
 
     token = os.environ.get("HA_TOKEN", "")
     print(f"[Debug] HA_URL={os.environ.get('HA_URL')}  HA_TOKEN loaded: {'yes (' + str(len(token)) + ' characters)' if token else 'NO - empty or not found'}")
@@ -208,22 +221,15 @@ def run():
         persist_path=os.path.join(os.path.dirname(os.path.abspath(__file__)), "memory_log.json")
     )
 
-    generation_config = types.GenerateContentConfig(
-        system_instruction=SYSTEM_PROMPT,
-        tools=TOOLS,
-        # Tools are declared manually (JSON schema), not as Python functions,
-        # so there is no automatic execution to disable.
-    )
-
     eeg.start()
     print("Agent started. Ctrl+C to stop.\n")
 
     try:
         while True:
-            # A transient failure (network blip, Gemini rate limit, HA restart)
+            # A transient failure (network blip, OpenAI rate limit, HA restart)
             # must not kill the agent: log it and try again next cycle.
             try:
-                run_cycle(client, ha, eeg, home, memory, generation_config)
+                run_cycle(client, ha, eeg, home, memory)
             except Exception as e:
                 print(f"[Error] Cycle failed: {type(e).__name__}: {e}")
 
@@ -236,7 +242,7 @@ def run():
         eeg.stop()
 
 
-def run_cycle(client, ha, eeg, home, memory, generation_config):
+def run_cycle(client, ha, eeg, home, memory):
     eeg_state = eeg.read()
     home_state = home.read()
     perception = {**eeg_state, **home_state}
@@ -246,18 +252,23 @@ def run_cycle(client, ha, eeg, home, memory, generation_config):
 
     memory.evaluate_pending(perception)
 
-    response = client.models.generate_content(
+    response = client.chat.completions.create(
         model=MODEL,
-        contents=build_prompt(eeg_state, home_state, memory),
-        config=generation_config,
+        messages=[
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": build_prompt(eeg_state, home_state, memory)},
+        ],
+        tools=TOOLS,
+        parallel_tool_calls=False,  # the agent acts at most once per cycle
     )
 
-    function_calls = response.function_calls or []
-    call = function_calls[0] if function_calls else None
+    message = response.choices[0].message
+    tool_calls = message.tool_calls or []
+    call = tool_calls[0] if tool_calls else None
 
     if call:
-        name = call.name
-        params = dict(call.args)
+        name = call.function.name
+        params = json.loads(call.function.arguments)
         reason = params.get("reason", "")
         print(f"[Agent] -> {name}({params}) | reason: {reason}")
 
@@ -269,7 +280,7 @@ def run_cycle(client, ha, eeg, home, memory, generation_config):
         execute_action(ha, name, params)
         memory.record(perception, name, params, reason)
     else:
-        print(f"[Agent] -> no tool call. Text: {response.text}")
+        print(f"[Agent] -> no tool call. Text: {message.content}")
 
 
 if __name__ == "__main__":
