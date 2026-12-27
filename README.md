@@ -1,73 +1,52 @@
-# EEG Home Agent
+# Astra-Project
 
-An agent that perceives a person's mental state (EEG) and the physical state
-of the home (temperature, light, noise), decides using a memory of its own
-past actions, and acts on Home Assistant.
+An AI agent that reads a person's focus and stress from brain signals (EEG), checks the room, and decides what to change through Home Assistant. This is the "EEG Home Agent" from [Alban Rrahmani's portfolio](https://alban-rrahmani.vercel.app/work/eeg-home-agent).
 
-## 1. Start Home Assistant
+> By default it runs on simulated brain signals and Home Assistant's demo devices, so you can try it without a headband or a smart home. The code also supports a real BrainBit headband.
 
-```bash
-docker compose up -d
-```
+There's no live version, because it runs on your own computer. An interactive demo with simple fixed rules is on the [portfolio page](https://alban-rrahmani.vercel.app/work/eeg-home-agent).
 
-Wait ~30s and open http://localhost:8123. Create your admin user.
+## How it works
 
-You will see demo entities for light, cover, music, climate, plus two new
-sensors: "Ambient light level" and "Noise level".
+Every 8 seconds, the agent:
 
-### 1.1 Access token
-User (bottom left) > Security > Long-lived access tokens > Create token.
+1. **Reads** focus, relaxation and stress, plus temperature, light and noise
+2. **Checks** if its earlier actions helped
+3. **Decides** with an OpenAI model: change the light, window cover, music or temperature, or do nothing
+4. **Acts** through Home Assistant and remembers what it did
 
-### 1.2 Note the real entity_ids
-Settings > Devices & services > Entities. Find each demo entity and copy its
-exact `entity_id`. Update them in `src/config.py` (the `ENTITIES`
-dictionary) — the defaults I set are the typical ones for the demo
-integration, but **verify yours**, they can vary depending on the Home
-Assistant version.
+## Who built it
 
-## 2. Install dependencies
+A team of six built it at ASTRA 2026, an Erasmus+ programme about AI agents in Bucharest.
 
-```bash
-python -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
-```
+## Built with
 
-## 3. Configure the environment
+Python, OpenAI, Home Assistant, BrainFlow and Docker.
 
-```bash
-cp .env.example .env
-```
+## Run it
 
-Fill in `HA_TOKEN` and `OPENAI_API_KEY`.
+Needs Docker, Python 3.10 or newer and an OpenAI API key. The agent calls the paid OpenAI API every 8 seconds, so stop it when you're done.
 
-### How to get the OpenAI key
-1. Go to https://platform.openai.com/api-keys with your OpenAI account.
-2. Click "Create new secret key".
-3. Copy it into `.env` as `OPENAI_API_KEY=sk-...`.
+1. Run `docker compose up -d`, open http://localhost:8123 and create a user.
+2. In Home Assistant, open your profile > Security and create a long-lived access token.
+3. Install the packages:
+   ```bash
+   python -m venv venv
+   source venv/bin/activate
+   pip install -r requirements.txt
+   cp .env.example .env
+   ```
+4. Put the token in `.env` as `HA_TOKEN`, and your OpenAI key as `OPENAI_API_KEY`.
+5. Start the agent:
+   ```bash
+   cd src
+   python agent.py
+   ```
 
-The agent uses `gpt-4.1-mini` (set in `src/agent.py` as `MODEL`). With
-`POLL_SECONDS = 8` (one call every 8 seconds) usage stays modest, but note
-that each cycle is a billed API call if you leave the agent running for
-many hours straight.
+If a device isn't found, compare the names in `src/config.py` with Settings > Devices & services > Entities.
 
-## 4. Run
-
-```bash
-cd src
-python agent.py
-```
-
-Each cycle you will see in the console:
-- The EEG and home state.
-- The memory evaluating whether previous actions worked.
-- The agent's decision (or "do_nothing") with its reason.
-
-A `memory_log.json` is also generated in `src/` with the full history —
-useful to show in the project write-up how the agent "learned" from its own
-actions during the demo.
-
-## Using the real BrainBit headband
+<details>
+<summary>Using a real BrainBit headband</summary>
 
 By default the agent runs on a synthetic EEG source (`EEG_SOURCE=synthetic`)
 so you can test everything without hardware. To switch to a real BrainBit
@@ -106,28 +85,20 @@ or the simulator.
 readings fall back to a neutral 0.50. Seat the electrodes firmly on the head
 until `check_brainbit.py` shows varying values.
 
-## Structure
+</details>
 
-```
-eeg-home-agent/
-├── docker-compose.yml
-├── ha_config/configuration.yaml   # demo entities: light, cover, music, climate, sensors
-├── requirements.txt
-├── .env.example
-└── src/
-    ├── config.py                    # entity_ids and loop parameters
-    ├── memory.py                     # recording and evaluation of past actions
-    ├── agent.py                       # main loop
-    ├── check_brainbit.py               # standalone BrainBit connection test
-    ├── perception/
-    │   ├── eeg_source.py               # synthetic/real EEG
-    │   └── home_sensors.py               # temperature/light/noise (real via HA or synthetic)
-    └── actuators/
-        └── ha_client.py                    # read/write against Home Assistant
-```
+<details>
+<summary>Files</summary>
 
-## Next steps
-- [ ] Test the full loop with `EEG_SOURCE=synthetic` and watch `memory_log.json` grow.
-- [ ] Tune `EVAL_DELAY_SECONDS` in `memory.py` based on how long a real effect takes to show.
-- [x] Evaluation heuristics in `AgentMemory._evaluate`: stress delta is the primary verdict, with action-specific tiebreakers (temperature toward comfort for climate, focus for light/cover).
-- [x] Connect the real BrainBit headband — implemented in `BrainBitEEGSource` (see "Using the real BrainBit headband" above). Verify with `check_brainbit.py`, then set `EEG_SOURCE=brainbit`.
+| File | What it does |
+|---|---|
+| `src/agent.py` | The main loop and the AI's instructions |
+| `src/memory.py` | Remembers actions and checks if they helped |
+| `src/config.py` | Device names and timing |
+| `src/perception/eeg_source.py` | Simulated and real brain signals |
+| `src/perception/home_sensors.py` | Temperature, light and noise |
+| `src/actuators/ha_client.py` | Talks to Home Assistant |
+| `src/check_brainbit.py` | Tests the headband on its own |
+| `ha_config/configuration.yaml` | Demo devices for Home Assistant |
+
+</details>

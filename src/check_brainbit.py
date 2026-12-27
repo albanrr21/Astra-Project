@@ -2,7 +2,7 @@
 Standalone BrainBit connection test.
 
 Run this BEFORE the full agent to confirm the headband pairs, streams signal,
-and produces sensible focus/relax/stress values — without needing Gemini or
+and produces sensible focus/relax/stress values — without needing OpenAI or
 Home Assistant configured.
 
     cd src
